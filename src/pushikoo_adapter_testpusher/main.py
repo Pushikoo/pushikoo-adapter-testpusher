@@ -1,43 +1,39 @@
-import time
+from importlib.metadata import version
 
-from loguru import logger
-from pushikoo_interface import (
-    Detail,
-    Pusher,
-    PusherConfig,
-    PusherInstanceConfig,
-    Struct,
-)  # noqa: F401
+from pushikoo_sdk import Message, PluginError, Pusher, create_app
+from pushikoo_sdk.context import CallContext
+from pushikoo_sdk.markdown import format_message
 
-from pushikoo_adapter_testpusher.api import MockAPIClient
-from pushikoo_adapter_testpusher.config import AdapterConfig, InstanceConfig
+from .api import FileReceipt, deliver
+from .config import AdapterConfig, InstanceConfig
 
 
-class TestPusher(
-    Pusher[
-        AdapterConfig,  # If you don't have any configuration, you can just use PusherConfig
-        InstanceConfig,  # If you don't have any configuration, you can just use PusherInstanceConfig
-    ]
-):
-    # This is your Adapter main implementation.
-    # If a fatal error occurs (cannot be recovered properly), do not capture it.
-    # Exceptions should be raised directly, with the framework responsible for final error handling and logging.
+class TestPusher(Pusher):
+    name = "pushikoo-adapter-testpusher"
+    version = version(name)
+    config_model = AdapterConfig
+    instance_config_model = InstanceConfig
 
-    def __init__(self) -> None:
-        logger.debug(
-            f"{self.adapter_name}.{self.identifier} initialized"
-        )  # We recommend to use loguru for logging
+    async def push(
+        self, ctx: CallContext[AdapterConfig, InstanceConfig], message: Message
+    ) -> None:
+        account = ctx.config.authentications.get(ctx.instance_config.auth)
+        if account is None:
+            raise PluginError("unknown_account", "auth 未匹配任何模拟发送账号")
 
-    def _create_api(self) -> MockAPIClient:
-        """Create API client instance with current config (supports hot-reload)."""
-        return MockAPIClient(
-            token=self.config.authentications[self.instance_config.auth].token,
-            userid=self.config.authentications[self.instance_config.auth].userid,
-            # You can use self.ctx to access to framework context.
-            # Framework provides proxies via ctx
-            proxies=self.ctx.get_proxies(),  # {"http": "http://127.0.0.1:7890", "https": "http://127.0.0.1:7890"}
+        # The host supplies one entry per distinct file, even for repeated images.
+        files = []
+        for key, info in ctx.files.items():
+            data = await ctx.download(f"pushikoo://files/{key}")
+            files.append(FileReceipt(key, info.mime, len(data), info.sha256))
+        deliver(
+            sender=account.userid,
+            to_userid=ctx.instance_config.to_userid,
+            call_id=ctx.call_id,
+            source_id=message.source_id,
+            markdown=format_message(message),
+            files=files,
         )
 
-    def push(self, content: Struct) -> None:
-        api = self._create_api()
-        api.push(content.asmarkdown(), self.instance_config.to_userid)
+
+app = create_app(TestPusher())
