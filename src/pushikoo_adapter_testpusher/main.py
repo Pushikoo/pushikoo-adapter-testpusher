@@ -31,7 +31,7 @@ class TestPusher(Pusher):
             to_userid=ctx.instance_config.to_userid,
             call_id=ctx.call_id,
             source_id=message.source_id,
-            markdown=format_message(message),
+            markdown=format_message(message, timezone=ctx.timezone),
             files=files,
         )
 

@@ -36,6 +36,7 @@ async def test_delivery_and_template(capsys):
                 }
             },
             "instance_config": {"auth": "second", "to_userid": "recipient"},
+            "timezone": "Asia/Shanghai",
             "call_id": "run",
         }
         response = await test.call(
@@ -50,7 +51,7 @@ async def test_delivery_and_template(capsys):
         assert row["files"] == []
         assert (
             to_text(row["markdown"])
-            == "Notice\nSam · 12-21 12:34 +0000\nhello\n原文：https://example.org/post"
+            == "Notice\n\nhello\n\nSam · 20:34\nhttps://example.org/post"
         )
 
 
