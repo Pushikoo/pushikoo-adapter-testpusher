@@ -73,8 +73,8 @@ DATA = {
         "en": {
             "title": "Sender account alias",
             "description": "Enter the alias from the plugin-level mock sender "
-            "accounts; defaults to `my1`. A missing alias fails the "
-            "push. Test use only.",
+            "accounts; defaults to `my1`. Pushes fail if the alias "
+            "does not exist. Test use only.",
         },
         "ja": {
             "title": "送信アカウント別名",
